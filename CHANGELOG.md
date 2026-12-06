@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.2](https://github.com/rambaarde/create-ai-memory/compare/v0.19.1...v0.19.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* resolve symlinked bin wrappers and stop pinning the claude model ([2a0e381](https://github.com/rambaarde/create-ai-memory/commit/2a0e3817f24a5343eec226f61da5aacf57cb1e82))
+
 ## [0.19.1](https://github.com/rambaarde/create-ai-memory/compare/v0.19.0...v0.19.1) (2026-11-17)
 
 
