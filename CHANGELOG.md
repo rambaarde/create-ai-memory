@@ -1,5 +1,126 @@
 # Changelog
 
+## [0.19.1](https://github.com/rambaarde/create-ai-memory/compare/v0.19.0...v0.19.1) (2026-11-17)
+
+
+### Bug Fixes
+
+* **agents:** put ai-lesson, ai-note and ai-mem-lint on the agent's PATH ([faa9766](https://github.com/rambaarde/create-ai-memory/commit/faa976611fc24ac43cbb01fdfb3efa38f49439a1))
+
+## [0.19.0](https://github.com/rambaarde/create-ai-memory/compare/v0.18.2...v0.19.0) (2026-11-16)
+
+
+### Features
+
+* **recall:** log lessons that search shows and report recall misses ([9d234b8](https://github.com/rambaarde/create-ai-memory/commit/9d234b82412a607e915ecc61532b8791ab0616fd))
+
+## [0.18.2](https://github.com/rambaarde/create-ai-memory/compare/v0.18.1...v0.18.2) (2026-11-14)
+
+
+### Bug Fixes
+
+* **lint:** rank links to unwritten notes instead of listing them as errors ([f26a996](https://github.com/rambaarde/create-ai-memory/commit/f26a9968db2f08ba152d14cd731c17efa8704e8a))
+
+## [0.18.1](https://github.com/rambaarde/create-ai-memory/compare/v0.18.0...v0.18.1) (2026-11-14)
+
+
+### Bug Fixes
+
+* **lint:** stop false orphan, dangling-previous and stray-output reports ([310dfaa](https://github.com/rambaarde/create-ai-memory/commit/310dfaa66f6d1b90fe2e54beb1e9ec0581adc9a1))
+* **lint:** stop reporting code, placeholders and folder paths as dead links ([37be30e](https://github.com/rambaarde/create-ai-memory/commit/37be30e307886baade06f7aa4448c37044d9c209))
+
+## [0.18.0](https://github.com/rambaarde/create-ai-memory/compare/v0.17.0...v0.18.0) (2026-11-14)
+
+
+### Features
+
+* **search:** widen a phrase with no hits to its words, ranked by coverage ([112ab8a](https://github.com/rambaarde/create-ai-memory/commit/112ab8a4b5639ce59f2272606dfae97855362fdc))
+
+## [0.17.0](https://github.com/rambaarde/create-ai-memory/compare/v0.16.5...v0.17.0) (2026-11-03)
+
+
+### Features
+
+* **omp:** run the literal omp-start pipeline for GUI RPC and ACP launchers ([9b33361](https://github.com/rambaarde/create-ai-memory/commit/9b3336152b896e1fc4d02a172cd418f78d2d2c50))
+* **omp:** run the literal omp-start pipeline for GUI RPC and ACP launchers ([8507c63](https://github.com/rambaarde/create-ai-memory/commit/8507c6351a55387af3f0e624ec5fda48291dc04e))
+* **omp:** run the literal omp-start pipeline for GUI RPC and ACP launchers ([16c15c9](https://github.com/rambaarde/create-ai-memory/commit/16c15c977a411747e57140d7654822b6833cc494))
+
+## [0.16.5](https://github.com/rambaarde/create-ai-memory/compare/v0.16.4...v0.16.5) (2026-11-03)
+
+
+### Bug Fixes
+
+* **sleep:** keep logs whose frontmatter never closes ([ad75ee9](https://github.com/rambaarde/create-ai-memory/commit/ad75ee953d78079568df8c275f12bc5311a5bbde))
+* **sleep:** keep logs whose frontmatter never closes ([8f934b4](https://github.com/rambaarde/create-ai-memory/commit/8f934b459ba6dfddb34d039b2ebe402878b1ed11))
+* **sleep:** keep logs whose frontmatter never closes ([b16e274](https://github.com/rambaarde/create-ai-memory/commit/b16e2746a75db888913f80009c068b2b76cd3fb4))
+
+## [0.16.4](https://github.com/rambaarde/create-ai-memory/compare/v0.16.3...v0.16.4) (2026-11-03)
+
+
+### Bug Fixes
+
+* **sleep:** archive unfilled session logs and resolve archived links ([c09ff32](https://github.com/rambaarde/create-ai-memory/commit/c09ff32d1ad5f9fc4c3c2a73f1de87361a3404da))
+* **sleep:** archive unfilled session logs and resolve archived links ([00f3bb4](https://github.com/rambaarde/create-ai-memory/commit/00f3bb44f9cfeafea8b3ee17f8c667e541072eaf))
+* **sleep:** archive unfilled session logs and resolve archived links ([5f5bc1f](https://github.com/rambaarde/create-ai-memory/commit/5f5bc1fdd2b88a8e451f3a5cdfc7a552b811de15))
+
+## [0.16.3](https://github.com/rambaarde/create-ai-memory/compare/v0.16.2...v0.16.3) (2026-10-10)
+
+
+### Bug Fixes
+
+* **cli:** handle --version and --help before installing ([2fc4c91](https://github.com/rambaarde/create-ai-memory/commit/2fc4c916f09d7cde8c8c58f63df01df98b30a1f1))
+* **cli:** handle --version and --help before installing ([532b553](https://github.com/rambaarde/create-ai-memory/commit/532b5534af6dd5f3e74a68c6ab03fce745189cd2))
+* **cli:** handle --version and --help before installing ([9832d8e](https://github.com/rambaarde/create-ai-memory/commit/9832d8ec2a914217e665b9eb496c04b3846d9d8c))
+
+## [0.16.2](https://github.com/rambaarde/create-ai-memory/compare/v0.16.1...v0.16.2) (2026-10-04)
+
+
+### Bug Fixes
+
+* **digest:** read nested bullets in session outcome fields ([30d8edb](https://github.com/rambaarde/create-ai-memory/commit/30d8edb1be40b4a8d41f414ac9729bdffad682f0))
+* **digest:** read nested bullets in session outcome fields ([abea350](https://github.com/rambaarde/create-ai-memory/commit/abea3502bef04ed2398adfd33d2b3772fcb5cfe0))
+* **memory:** promote digest nested-bullet fix and two-source research ([ff6e02f](https://github.com/rambaarde/create-ai-memory/commit/ff6e02faa8143723ce48b4cd8cb2481635bdbee8))
+* **omp:** tell the agent to use two sources for web research ([c973e46](https://github.com/rambaarde/create-ai-memory/commit/c973e466066176cf0475b0e138503e60adcd7241))
+* **omp:** tell the agent to use two sources for web research ([b8abb87](https://github.com/rambaarde/create-ai-memory/commit/b8abb87fd0d433331ee75822b6399e71e04c911d))
+
+## [0.16.1](https://github.com/rambaarde/create-ai-memory/compare/v0.16.0...v0.16.1) (2026-09-27)
+
+
+### Bug Fixes
+
+* **memory:** create global session logs on the first write ([4c23fc5](https://github.com/rambaarde/create-ai-memory/commit/4c23fc5fb44a1cfb11e74ad307e43839feb037d7))
+* **memory:** create global session logs on the first write ([32a586a](https://github.com/rambaarde/create-ai-memory/commit/32a586a4de59a78b257514612957581f5be07ca1))
+* **memory:** promote blank global session log reuse ([de689cc](https://github.com/rambaarde/create-ai-memory/commit/de689cc75cb3ed7d7a8682dee2090033a5583ae6))
+* **memory:** promote lazy global session logs ([142ca4c](https://github.com/rambaarde/create-ai-memory/commit/142ca4c325e4ea0c586a7abd1a10285079cb2e72))
+* **memory:** reuse a blank global session log for GUI context reads ([fc230c2](https://github.com/rambaarde/create-ai-memory/commit/fc230c2d16fd340402afdade03b91763884ef1e3))
+* **memory:** reuse a blank global session log for GUI context reads ([01b55d2](https://github.com/rambaarde/create-ai-memory/commit/01b55d2556b609f55e9509ae0bf9320de2bd0232))
+
+## [0.16.0](https://github.com/rambaarde/create-ai-memory/compare/v0.15.4...v0.16.0) (2026-09-25)
+
+
+### Features
+
+* **memory:** add _about_me notes and ai-about-me interview ([2025699](https://github.com/rambaarde/create-ai-memory/commit/20256992c4a17535cb65d3ac0f5b3396c2e47e02))
+* **memory:** add _about_me profile notes and ai-about-me interview ([b278769](https://github.com/rambaarde/create-ai-memory/commit/b278769530fc489c978be460e5584291d90291fd))
+* **memory:** promote about-me profile and omp routing ([b53e5e9](https://github.com/rambaarde/create-ai-memory/commit/b53e5e95a55b4acc806390bebf30bc23ce797b79))
+* **omp:** tell omp sessions to use ai-internet-search ([49a7290](https://github.com/rambaarde/create-ai-memory/commit/49a72907f1e5b583eeff18c639898b86cb61a95a))
+* **vault:** ship _about_me templates for rules and wants ([61dbfab](https://github.com/rambaarde/create-ai-memory/commit/61dbfabca2b86a6c9b2380f6f85da34873a549af))
+* **vault:** ship remaining _about_me templates and install them ([81b7c8f](https://github.com/rambaarde/create-ai-memory/commit/81b7c8f94efd7fdfd4c335d2d725249bfe8d2bcd))
+
+
+### Bug Fixes
+
+* **graph:** hide archived notes from index ([4695702](https://github.com/rambaarde/create-ai-memory/commit/4695702db785bd4568f6f0ee7e581f2a10af524c))
+* **graph:** hide archived notes from index ([b9953af](https://github.com/rambaarde/create-ai-memory/commit/b9953af9913cf4f755fb040d827f82296c9baa7e))
+* **mcp:** enforce GUI memory context ([2d7f687](https://github.com/rambaarde/create-ai-memory/commit/2d7f6876111b46af400c15b7c3b81a4023f92db2))
+* **mcp:** enforce GUI memory context ([2de7866](https://github.com/rambaarde/create-ai-memory/commit/2de78668baddde63d467159811cbf8e256dac1b9))
+* **omp:** load memory search and manual skills ([683ad63](https://github.com/rambaarde/create-ai-memory/commit/683ad636151144cf67d28baf25532de5b4c9e932))
+* **omp:** route providers by launcher ([5eac938](https://github.com/rambaarde/create-ai-memory/commit/5eac9388e7aaabb2a2285884d3cc68dbc4c95046))
+* **omp:** route providers by launcher and load memory search ([7571559](https://github.com/rambaarde/create-ai-memory/commit/7571559527e6627b09afc2074bc81a8e1a8a11ae))
+* **shell:** stop test suite writing to the real ~/.zshrc ([9cb5aa2](https://github.com/rambaarde/create-ai-memory/commit/9cb5aa2b03a267d2b3befa4c9aa1cdffe5e1d513))
+* **shell:** stop test suite writing to the real ~/.zshrc ([ac5d8fd](https://github.com/rambaarde/create-ai-memory/commit/ac5d8fd4473db697a56a45bc8e8f569bbb294250))
+* **shell:** stop test suite writing to the real ~/.zshrc ([108b57b](https://github.com/rambaarde/create-ai-memory/commit/108b57b1f30945f27323e6432194f02ffc673c5b))
+
 ## [0.15.4](https://github.com/rambaarde/create-ai-memory/compare/v0.15.3...v0.15.4) (2026-09-19)
 
 

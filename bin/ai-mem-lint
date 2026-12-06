@@ -3,7 +3,7 @@
 # OMP and similar harnesses do not inherit interactive zsh functions.
 set -e
 
-SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd -P)"
 MODULE="$SCRIPT_DIR/../shell/ai-mem.zsh"
 
 exec zsh -f -c 'source "$1"; shift; ai-mem-lint "$@"' \
