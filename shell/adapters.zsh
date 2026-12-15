@@ -142,7 +142,8 @@ __ai_omp_skill_instructions() {
     local modes="$1" key skill_file skill_root text block=""
     for key in ${(s:|:)modes}; do
         skill_file=""
-        for skill_root in "$HOME/.codex/skills" "$HOME/.agents/skills"; do
+        # The last root holds every skill `omp skill list` shows, so a skill picked there resolves.
+        for skill_root in "$HOME/.codex/skills" "$HOME/.agents/skills" "$HOME/.omp/agent/skills"; do
             if [[ -f "$skill_root/$key/SKILL.md" ]]; then
                 skill_file="$skill_root/$key/SKILL.md"
                 break
