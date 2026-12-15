@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.0](https://github.com/rambaarde/create-ai-memory/compare/v0.19.2...v0.20.0) (2026-12-15)
+
+
+### Features
+
+* **shell:** choose the vault entries that load with AI_MEM_CONTEXT_LOAD ([dac6058](https://github.com/rambaarde/create-ai-memory/commit/dac6058b691f252d1b29939a50e8da75c17bbe80))
+* **shell:** resolve any skill that omp lists for the OMP session ([4f54198](https://github.com/rambaarde/create-ai-memory/commit/4f54198f9d088fbb846e2a2fcd4ada27d4876f49))
+
 ## [0.19.2](https://github.com/rambaarde/create-ai-memory/compare/v0.19.1...v0.19.2) (2026-12-06)
 
 
