@@ -733,6 +733,12 @@ ai-about-me() {
     AI_MEM_SESSION_TASK="$task" __ai_session_start "$launcher" "$@"
 }
 
+# True when AI_MEM_CONTEXT_OMIT (comma or space separated) names $1.
+__ai_mem_omits() {
+    local omit="${AI_MEM_CONTEXT_OMIT:-}"
+    [[ ",${omit// /,}," == *",$1,"* ]]
+}
+
 __ai_mem_context_prompt() {
     __ai_mem_paths
     local project_note="${1:-}"
@@ -750,7 +756,7 @@ __ai_mem_context_prompt() {
         blockers="$(__ai_mem_session_field "$previous_session_note" 'Constraints / Blockers')"
         next="$(__ai_mem_session_field "$previous_session_note" 'Next Step')"
 
-        if [[ -z "${AI_MEM_NO_DIGEST:-}" && ( -n "$summary" || -n "$decisions" || -n "$blockers" || -n "$next" ) ]]; then
+        if [[ -z "${AI_MEM_NO_DIGEST:-}" ]] && ! __ai_mem_omits digest && [[ -n "$summary" || -n "$decisions" || -n "$blockers" || -n "$next" ]]; then
             [[ -n "$summary" ]] || summary="—"
             [[ -n "$decisions" ]] || decisions="—"
             [[ -n "$blockers" ]] || blockers="—"
@@ -790,24 +796,25 @@ __ai_mem_context_prompt() {
     # and the note cap truncates from the end. The index sits with the other
     # pointers. Each block carries its own trailing newline so an absent
     # _about_me/ leaves the prompt byte-identical to before.
-    local about_always about_index
-    about_always="$(__ai_mem_about_me always)" || return 1
-    about_index="$(__ai_mem_about_me index)" || return 1
+    # AI_MEM_CONTEXT_OMIT drops pieces from this prompt: profile, standards,
+    # about, lessons, digest. Names split on commas or spaces; unset keeps all.
+    local about_always="" about_index="" global_block="" standards_block="" lessons_block=""
+    if ! __ai_mem_omits about; then
+        about_always="$(__ai_mem_about_me always)" || return 1
+        about_index="$(__ai_mem_about_me index)" || return 1
+    fi
     [[ -n "$about_always" ]] && about_always+=$'\n\n'
     [[ -n "$about_index" ]] && about_index+=$'\n'
+    __ai_mem_omits profile || global_block="- Global profile:"$'\n'"$(__ai_mem_note_contents "$AI_MEM_GLOBAL")"$'\n\n'
+    __ai_mem_omits standards || standards_block="- Standards:"$'\n'"$(__ai_mem_note_contents "$AI_MEM_STANDARDS")"$'\n\n'
+    __ai_mem_omits lessons || lessons_block="$(__ai_mem_lesson_index)"
 
     cat <<EOF
 Read these notes before doing anything else:
-${about_always}- Global profile:
-$(__ai_mem_note_contents "$AI_MEM_GLOBAL")
-
-- Standards:
-$(__ai_mem_note_contents "$AI_MEM_STANDARDS")
-
-${about_index}- Project context: $project_label$project_state
+${about_always}${global_block}${standards_block}${about_index}- Project context: $project_label$project_state
 $previous_session_block
 - Active session log: $session_note$session_state
-$(__ai_mem_lesson_index)
+$lessons_block
 
 Use the Obsidian vault as the persistent memory layer.
 Treat the global profile and standards note as the shared baseline for every run.
