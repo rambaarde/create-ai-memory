@@ -733,10 +733,35 @@ ai-about-me() {
     AI_MEM_SESSION_TASK="$task" __ai_session_start "$launcher" "$@"
 }
 
-# True when AI_MEM_CONTEXT_OMIT (comma or space separated) names $1.
-__ai_mem_omits() {
-    local omit="${AI_MEM_CONTEXT_OMIT:-}"
-    [[ ",${omit// /,}," == *",$1,"* ]]
+# AI_MEM_CONTEXT_LOAD names the top-level entries of the vault that go into the
+# prompt, "|" separated; "none" loads none. Unset keeps the built-in set.
+# True when entry $1 loads; $2 says whether it loads when the variable is unset.
+__ai_mem_loads() {
+    local list="${AI_MEM_CONTEXT_LOAD:-}"
+    [[ -n "$list" ]] || return $(( ! ${2:-0} ))
+    [[ "|$list|" == *"|$1|"* ]]
+}
+
+# Prompt blocks for entries in AI_MEM_CONTEXT_LOAD that the built-in pieces do
+# not cover: a file's text, or a folder's note names.
+__ai_mem_extra_entries() {
+    local list="${AI_MEM_CONTEXT_LOAD:-}" name entry
+    local -a covered=("${AI_MEM_GLOBAL:t}" "${AI_MEM_STANDARDS:t}" _about_me _lessons)
+    for name in ${(s:|:)list}; do
+        [[ "$name" == none || "$name" == */* || "$name" == .* ]] && continue
+        (( ${covered[(Ie)$name]} )) && continue
+        entry="$AI_MEM_ROOT/$name"
+        if [[ -f "$entry" ]]; then
+            print -r -- "- ${name}:"
+            __ai_mem_note_contents "$entry"
+            print
+        elif [[ -d "$entry" ]]; then
+            local -a notes=("$entry"/*.md(N.om:t:r))
+            (( $#notes )) || continue
+            print -r -- "- ${name}/ (folder, ${#notes} notes, bodies not included; read one with \`ai-mem-search <name>\`): ${(j:, :)notes[1,200]}"
+            print
+        fi
+    done
 }
 
 __ai_mem_context_prompt() {
@@ -756,7 +781,7 @@ __ai_mem_context_prompt() {
         blockers="$(__ai_mem_session_field "$previous_session_note" 'Constraints / Blockers')"
         next="$(__ai_mem_session_field "$previous_session_note" 'Next Step')"
 
-        if [[ -z "${AI_MEM_NO_DIGEST:-}" ]] && ! __ai_mem_omits digest && [[ -n "$summary" || -n "$decisions" || -n "$blockers" || -n "$next" ]]; then
+        if [[ -z "${AI_MEM_NO_DIGEST:-}" && ( -n "$summary" || -n "$decisions" || -n "$blockers" || -n "$next" ) ]]; then
             [[ -n "$summary" ]] || summary="—"
             [[ -n "$decisions" ]] || decisions="—"
             [[ -n "$blockers" ]] || blockers="—"
@@ -796,22 +821,25 @@ __ai_mem_context_prompt() {
     # and the note cap truncates from the end. The index sits with the other
     # pointers. Each block carries its own trailing newline so an absent
     # _about_me/ leaves the prompt byte-identical to before.
-    # AI_MEM_CONTEXT_OMIT drops pieces from this prompt: profile, standards,
-    # about, lessons, digest. Names split on commas or spaces; unset keeps all.
+    # AI_MEM_CONTEXT_LOAD picks which vault entries go into the prompt (see
+    # __ai_mem_loads). Unset keeps the built-in set; a name outside it adds a note.
     local about_always="" about_index="" global_block="" standards_block="" lessons_block=""
-    if ! __ai_mem_omits about; then
+    local extra_block
+    if __ai_mem_loads _about_me 1; then
         about_always="$(__ai_mem_about_me always)" || return 1
         about_index="$(__ai_mem_about_me index)" || return 1
     fi
     [[ -n "$about_always" ]] && about_always+=$'\n\n'
     [[ -n "$about_index" ]] && about_index+=$'\n'
-    __ai_mem_omits profile || global_block="- Global profile:"$'\n'"$(__ai_mem_note_contents "$AI_MEM_GLOBAL")"$'\n\n'
-    __ai_mem_omits standards || standards_block="- Standards:"$'\n'"$(__ai_mem_note_contents "$AI_MEM_STANDARDS")"$'\n\n'
-    __ai_mem_omits lessons || lessons_block="$(__ai_mem_lesson_index)"
+    __ai_mem_loads "${AI_MEM_GLOBAL:t}" 1 && global_block="- Global profile:"$'\n'"$(__ai_mem_note_contents "$AI_MEM_GLOBAL")"$'\n\n'
+    __ai_mem_loads "${AI_MEM_STANDARDS:t}" 1 && standards_block="- Standards:"$'\n'"$(__ai_mem_note_contents "$AI_MEM_STANDARDS")"$'\n\n'
+    __ai_mem_loads _lessons 1 && lessons_block="$(__ai_mem_lesson_index)"
+    extra_block="$(__ai_mem_extra_entries)"
+    [[ -n "$extra_block" ]] && extra_block+=$'\n\n'
 
     cat <<EOF
 Read these notes before doing anything else:
-${about_always}${global_block}${standards_block}${about_index}- Project context: $project_label$project_state
+${about_always}${global_block}${standards_block}${extra_block}${about_index}- Project context: $project_label$project_state
 $previous_session_block
 - Active session log: $session_note$session_state
 $lessons_block
