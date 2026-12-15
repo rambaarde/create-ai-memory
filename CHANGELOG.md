@@ -6,8 +6,6 @@
 ### Features
 
 * **shell:** choose the vault entries that load with AI_MEM_CONTEXT_LOAD ([dac6058](https://github.com/rambaarde/create-ai-memory/commit/dac6058b691f252d1b29939a50e8da75c17bbe80))
-* **shell:** choose the vault entries that load, and resolve any omp skill ([84c03cc](https://github.com/rambaarde/create-ai-memory/commit/84c03ccb3e2d5877e6ef342b37b6a3d0169a96d6))
-* **shell:** let AI_MEM_CONTEXT_OMIT drop pieces from the context prompt ([129e61f](https://github.com/rambaarde/create-ai-memory/commit/129e61f85c3b229f4c99036a917f8a3edf8b52b3))
 * **shell:** resolve any skill that omp lists for the OMP session ([4f54198](https://github.com/rambaarde/create-ai-memory/commit/4f54198f9d088fbb846e2a2fcd4ada27d4876f49))
 
 ## [0.19.2](https://github.com/rambaarde/create-ai-memory/compare/v0.19.1...v0.19.2) (2026-12-06)
