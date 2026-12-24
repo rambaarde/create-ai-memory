@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.1](https://github.com/rambaarde/create-ai-memory/compare/v0.21.0...v0.21.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **omp:** start the session when the usage check gets no answer ([d21b25d](https://github.com/rambaarde/create-ai-memory/commit/d21b25d60ce643139b45eb86cf1a20941b6ae2dd))
+
 ## [0.21.0](https://github.com/rambaarde/create-ai-memory/compare/v0.20.0...v0.21.0) (2026-12-24)
 
 
