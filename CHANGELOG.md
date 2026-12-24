@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.0](https://github.com/rambaarde/create-ai-memory/compare/v0.20.0...v0.21.0) (2026-12-24)
+
+
+### Features
+
+* **omp:** load notes whole and share them between sessions ([ed0313a](https://github.com/rambaarde/create-ai-memory/commit/ed0313af3063a758ae540d7ce683081391af9e8d))
+* **omp:** load notes whole and share them between sessions ([45095a7](https://github.com/rambaarde/create-ai-memory/commit/45095a7e82be06c752b01a2e1d44de6fc159929a))
+
 ## [0.20.0](https://github.com/rambaarde/create-ai-memory/compare/v0.19.2...v0.20.0) (2026-12-15)
 
 
