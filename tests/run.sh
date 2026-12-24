@@ -52,7 +52,16 @@ __ai_adapter_faketest() { print -r -- "$1" > "$CAPTURE"; }
 faketest() { : }            # stub CLI so the missing-agent guard lets faketest through
 __ai_adapter_ghost() { : }   # adapter exists but there is no `ghost` CLI on PATH
 OMP_CAPTURE="$(mktemp)"
-omp() { print -r -- "$*" > "$OMP_CAPTURE"; }
+# The omp adapter keeps the shared vault text in a cache folder it hands to omp.
+export XDG_CACHE_HOME="$(mktemp -d)"
+OMP_PLUGIN_CAPTURE="$(mktemp)"
+omp() {
+  print -r -- "$*" > "$OMP_CAPTURE"
+  local i=${@[(Ie)--plugin-dir]}
+  (( i )) && print -r -- "${@[i+1]}" > "$OMP_PLUGIN_CAPTURE" || : > "$OMP_PLUGIN_CAPTURE"
+}
+omp_plugin_dir() { print -r -- "$(<"$OMP_PLUGIN_CAPTURE")"; }
+omp_rule() { print -r -- "$(<"$(omp_plugin_dir)/rules/ai-memory.md")"; }
 export AI_MEM_HARNESSES="claude codex agy gemini cursor opencode omp faketest ghost"
 typeset -gA AI_MEM_SKILLS
 AI_MEM_SKILLS[terse]='Use terse output this session?::Respond tersely; drop filler.'
@@ -419,11 +428,13 @@ SMALLOUT="$(AI_MEM_ROOT="$CAPVAULT" AI_MEM_NOTE_MAX_CHARS=2000 __ai_mem_note_con
 is "$SMALLOUT" "just a short note" "a note under the cap is passed through untouched"
 hasnt "$SMALLOUT" "truncated at" "a short note carries no truncation notice"
 
-# 0 disables the cap, for anyone who wants the old behaviour back.
-UNCAPPED="$(AI_MEM_ROOT="$CAPVAULT" AI_MEM_NOTE_MAX_CHARS=0 __ai_mem_note_contents "$BIGNOTE")"
-hasnt "$UNCAPPED" "truncated at" "AI_MEM_NOTE_MAX_CHARS=0 disables the cap"
-(( ${#UNCAPPED} > 2000 )) && ok "the uncapped note is returned in full" \
-                          || nok "the uncapped note is returned in full"
+has "$(AI_MEM_ROOT="$CAPVAULT" AI_MEM_NOTE_MAX_CHARS=2000 __ai_mem_note_contents "$BIGNOTE" 2>&1 >/dev/null)" \
+  "only 2000 of $BIGLEN characters" "a cut note is reported to the person who launched, not only to the agent"
+
+# Without a cap the agent gets every line. An 8,000-char default once cut a
+# user's standards in half for months.
+UNCAPPED="$(unset AI_MEM_NOTE_MAX_CHARS; AI_MEM_ROOT="$CAPVAULT" __ai_mem_note_contents "$BIGNOTE")"
+is "$UNCAPPED" "$BIGBODY" "by default a long note reaches the agent whole"
 
 # --- 9b. agy (Antigravity) adapter -------------------------------------------
 # agy replaced the Gemini CLI in practice. Its --prompt is an alias for
@@ -446,8 +457,8 @@ unset -f agy
 __ai_adapter_omp "OMP MEMORY PROMPT" "SESSION MODE" </dev/null
 has "$(<"$OMP_CAPTURE")" "OMP MEMORY PROMPT" "omp adapter passes the memory prompt"
 has "$(<"$OMP_CAPTURE")" "--add-dir $AI_MEM_ROOT" "omp adapter grants vault access"
-has "$(<"$OMP_CAPTURE")" "--append-system-prompt" "omp adapter uses OMP's system prompt channel"
-has "$(<"$OMP_CAPTURE")" "SESSION MODE" "omp adapter injects selected session skills"
+has "$(omp_rule)" "SESSION MODE" "omp adapter injects selected session skills"
+has "$(omp_rule)" $'alwaysApply: true\nagents: main\n---' "omp adapter sends the shared text as an always-on rule for the main agent"
 hasnt "$(<"$OMP_CAPTURE")" "--print" "omp adapter does not use one-shot print mode"
 
 # GUI clients still invoke the literal omp-start function. RPC moves the
@@ -460,17 +471,37 @@ has "$OMP_RPC_CAPTURE" "--mode rpc" \
   "literal omp-start preserves RPC transport arguments"
 has "$OMP_RPC_CAPTURE" "BEGIN AI MEMORY CONTEXT" \
   "literal omp-start injects assembled vault context into RPC"
-has "$OMP_RPC_CAPTURE" "Read these notes before doing anything else:" \
-  "literal omp-start carries the normal memory prompt into RPC"
-hasnt "$OMP_RPC_CAPTURE" "Respond tersely" \
+OMP_RPC_RULE="$(omp_rule)"
+OMP_RPC_PLUGIN="$(omp_plugin_dir)"
+has "$OMP_RPC_RULE" "Read these notes before doing anything else:" \
+  "literal omp-start carries the vault notes into RPC"
+has "$OMP_RPC_RULE" "type: ai-global-profile" \
+  "the shared rule holds the global profile"
+hasnt "$OMP_RPC_CAPTURE" "type: ai-global-profile" \
+  "the global profile is not sent a second time in the per-session prompt"
+has "$OMP_RPC_CAPTURE" "Active session log: $AI_MEM_ROOT" \
+  "the per-session prompt names the session log"
+hasnt "$OMP_RPC_RULE" "demoproj" \
+  "the shared rule holds nothing about the project or the session"
+hasnt "$OMP_RPC_RULE" "Respond tersely" \
   "noninteractive RPC does not wait for or apply terminal skill answers"
+# One changed character in the shared text costs every new session the cache.
+( cd "$(mktemp -d)" && git init -q . && omp-start --mode rpc >/dev/null 2>&1 )
+[[ -n "$OMP_RPC_PLUGIN" ]] && is "$(omp_plugin_dir)" "$OMP_RPC_PLUGIN" \
+  "a session in another project shares the same text, so OMP can reuse its cache"
+omp-start --mode rpc >/dev/null 2>&1
 has "$(<"$token_file")" "source=omp-start" \
   "literal omp-start records itself as the context source"
 AI_MEM_MANUAL_SKILLS=terse
 omp-start --mode rpc >/dev/null 2>&1
-has "$(<"$OMP_CAPTURE")" "Respond tersely" \
+has "$(omp_rule)" "Respond tersely" \
   "noninteractive RPC applies explicitly configured skills without prompting"
 unset AI_MEM_MANUAL_SKILLS
+XDG_CACHE_HOME=/dev/null omp-start --mode rpc >/dev/null 2>&1
+has "$(<"$OMP_CAPTURE")" "type: ai-global-profile" \
+  "an unwritable cache folder falls back to sending the notes per session"
+hasnt "$(<"$OMP_CAPTURE")" "--plugin-dir" \
+  "an unwritable cache folder is not handed to omp"
 unset AI_MEM_NONINTERACTIVE
 
 # The suite pins its own AI_MEM_HARNESSES above, so assert the SHIPPED default
@@ -1597,7 +1628,7 @@ hasnt "$ABOUT_PROMPT" "DRAFT_BODY"              "a _-prefixed note is skipped"
 print -rl -- "---" "inject: always" "---" "${(l:3000::x:)${:-}}" "LAST_LINE" > "$ABOUTVAULT/_about_me/long.md"
 ABOUT_CAPPED="$(AI_MEM_ROOT="$ABOUTVAULT" zsh -c '
   source "'"$REPO_ROOT"'/shell/ai-mem.zsh"
-  __ai_mem_about_me always
+  AI_MEM_ABOUT_ME_MAX_CHARS=1500 __ai_mem_about_me always 2>/dev/null
 ')"
 has   "$ABOUT_CAPPED" "truncated at 1500 of"    "an inject: always note is capped at AI_MEM_ABOUT_ME_MAX_CHARS"
 hasnt "$ABOUT_CAPPED" "LAST_LINE"               "the capped always note drops its tail"
@@ -1945,9 +1976,9 @@ has   "$IDX" "alpha-lesson"  "lesson index lists a recorded lesson slug"
 has   "$IDX" "(3)"           "lesson index reports how many lessons exist"
 hasnt "$IDX" "_lesson_template" "lesson index excludes the template"
 hasnt "$IDX" "must not be injected" "lesson index carries slugs only, never lesson bodies"
-[[ "$IDX" == *"gamma-lesson, beta-lesson, alpha-lesson"* ]] \
-  && ok  "lesson index orders newest first, so a cap drops the stalest" \
-  || nok "lesson index orders newest first (got [$IDX])"
+[[ "$IDX" == *"alpha-lesson, beta-lesson, gamma-lesson"* ]] \
+  && ok  "lesson index is ordered by name, so editing a lesson leaves it unchanged" \
+  || nok "lesson index is ordered by name (got [$IDX])"
 
 # Wiring, not just the helper: the slugs are worthless unless they reach the
 # prompt the agent is actually launched with.
