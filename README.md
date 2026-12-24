@@ -226,7 +226,7 @@ Every number below is reproducible with the command beside it.
 
 | | before | after | |
 |---|---|---|---|
-| Launch prompt | 7,207 | **4,046** | −44%, mirrored notes injected once ([why](#mirrored-notes-are-not-injected-twice)) and inlined notes capped ([why](#every-path-into-the-prompt-is-bounded)) |
+| Launch prompt | 7,207 | **4,046** | −44%, mirrored notes injected once ([why](#mirrored-notes-are-not-injected-twice)); measured with an 8,000-character note cap, which is now off by default ([why](#your-notes-arrive-whole)) |
 | Search result, common term | 10,234 | **1,752** | −83%, bounded output ([why](#how-search-works)) |
 | Lesson index, 96 lessons | — | **+829** | ~8 tokens per lesson, names only ([why](#lessons-are-indexed-not-injected)) |
 
@@ -472,7 +472,7 @@ Each note sets `inject:` in its frontmatter:
 
 | `inject:` | What reaches the prompt | Use it for |
 |---|---|---|
-| `always` | the body, at the **top** of the prompt, capped at 1,500 chars (`AI_MEM_ABOUT_ME_MAX_CHARS`) | non-negotiables |
+| `always` | the body, at the **top** of the prompt | non-negotiables |
 | anything else | one index line: the file name and its `read_when:` trigger | wants, interests, values, expertise, modes |
 
 Hard "no"s are never behind a link: an agent that must open a file to see a
@@ -485,28 +485,35 @@ starts with `_` is skipped. Write these notes yourself, or run `ai-about-me`
 to fill them by interview. An agent may propose a change, but a profile the
 agent edits is no longer your own view of yourself.
 
-### Every path into the prompt is bounded
+### Your notes arrive whole
 
 The launch prompt is paid **every session, in every project**, so anything
 that can grow without limit is a cost that compounds silently.
 
 | what reaches the prompt | bound |
 |---|---|
-| Profile and standards | **8,000 chars** each for shell launchers; GUI MCP is uncapped by default (`AI_MEM_NOTE_MAX_CHARS`) |
-| `_about_me/` | `inject: always` notes **1,500 chars** each (`AI_MEM_ABOUT_ME_MAX_CHARS`); every other note one index line |
+| Profile and standards | whole; optional cap with `AI_MEM_NOTE_MAX_CHARS` |
+| `_about_me/` | `inject: always` notes whole; optional cap with `AI_MEM_ABOUT_ME_MAX_CHARS`; every other note one index line |
 | Previous session outcome | 4 fields, 500 chars each |
-| Lesson index | 200 slugs, names only |
+| Lesson index | every slug, names only; optional cap with `AI_MEM_LESSON_INDEX_LIMIT` |
 | Project note | **a path, not its contents** |
 | `ai-mem-search` output | flat: 765 matches cost the same as 240 |
 
-The profile was the one exception. It grew to 12,405 chars and pushed the
-launch prompt from 4,321 tokens to 5,125 without anything reporting it —
-a 19% rise nobody asked for. Capping it brought it to **4,046**.
+The profile and standards are the exception, because they are rules you wrote
+to be followed. They used to be cut at 8,000 characters, which dropped half of
+a 16,000-character profile, and nobody noticed for months.
 
-Truncation always states the real total and where to read the rest:
+What keeps a long profile cheap is the order of the prompt. Text that is the
+same in every session comes first, and the project, prior session and session
+log come last. Providers that cache prompts charge much less for a beginning
+they have seen recently. `omp-start` goes one step further and sends the shared
+text as an always-on OMP rule, which is the part OMP reuses between sessions.
+
+If you do set a cap, a cut note is reported in the terminal, and the prompt
+states the real total and where to read the rest:
 
 ```text
-[truncated at 8000 of 12405 chars -- read the rest with: cat "…/_Global_Profile.md"]
+[truncated at 8000 of 12405 chars -- tell the user this note was cut, and read the rest with: cat "…/_Global_Profile.md"]
 ```
 
 That line matters more than the saving. A truncated note the agent cannot
@@ -533,9 +540,9 @@ grows slowly: 96 lessons cost ~830, and a vault grown to 182 lessons costs
 ~1,740 (`ai-context | grep -A3 'Lessons already recorded' | wc -c`, chars divided
 by ~4).
 
-Newest first, capped at `AI_MEM_LESSON_INDEX_LIMIT` (200). The cap matters —
-past a few hundred, most titles are irrelevant to any given session, and a
-long tail of near-misses is the most damaging kind of distractor for a model.
+Every lesson is listed, by name, so editing one does not change the list. Set
+`AI_MEM_LESSON_INDEX_LIMIT` to list only the newest ones: in a very large vault
+most titles are irrelevant to any given session.
 
 Returns non-zero on no matches, a missing term, or an unknown project, so
 it composes in a script.
@@ -726,9 +733,10 @@ Launchers are configurable. Each harness is one small adapter, and the
 has replaced the Gemini CLI. Both adapters ship: `gemini-start` still works
 for anyone using it, and `agy-start` is the one to reach for now.
 
-`omp-start` passes the vault as an OMP workspace directory and adds the selected
-session skills through OMP's system-prompt channel. It also tells OMP to use
-and prints the active OMP provider/model selector plus a redacted
+`omp-start` passes the vault as an OMP workspace directory. Your notes and the
+selected session skills go in as an always-on OMP rule, kept in
+`~/.cache/ai-memory/omp`, so OMP can reuse them across sessions. It also
+prints the active OMP provider/model selector plus a redacted
 provider-usage snapshot before the TUI opens. The snapshot includes
 weekly/account limits when the provider exposes them. Set
 `AI_MEM_OMP_SHOW_USAGE=0` to skip that preflight check. Plain `omp` is
@@ -737,8 +745,8 @@ unchanged; it does not load the ai-memory vault or session context.
 GUI clients that need OMP RPC or ACP can still invoke the literal `omp-start`
 pipeline. Set `AI_MEM_NONINTERACTIVE=1`, then run `omp-start --mode rpc` or
 `omp-start acp`. The launcher skips the terminal skill picker and moves the
-assembled vault context into OMP's system-prompt channel before the first user
-turn. Set `AI_MEM_MANUAL_SKILLS` to explicit pipe-separated skill keys when a
+project and session context into OMP's system-prompt channel before the first
+user turn. Set `AI_MEM_MANUAL_SKILLS` to explicit pipe-separated skill keys when a
 noninteractive client must enable skills automatically without asking.
 
 To add `aider`:
@@ -904,9 +912,9 @@ git -C <repo> config core.hooksPath .githooks
 | `AI_MEM_SKILLS` / `AI_MEM_SKILL_ORDER` | empty | Your per-session skills (see above) |
 | `AI_MEM_NONINTERACTIVE` | empty | Skip the terminal skill picker while keeping the literal `*-start` session pipeline; intended for GUI RPC/ACP launchers |
 | `AI_MEM_MANUAL_SKILLS` | empty | Pipe-separated skill keys to inject without the picker; also supplies skills for noninteractive launchers |
-| `AI_MEM_LESSON_INDEX_LIMIT` | `200` | Lesson slugs listed in the launch prompt before it truncates to the newest. Names only -- bodies are never injected |
-| `AI_MEM_NOTE_MAX_CHARS` | `8000` for shell launchers; `0` for GUI MCP | Cap on what one inlined note contributes to the launch prompt. Truncation states the real total and the path. `0` disables it |
-| `AI_MEM_ABOUT_ME_MAX_CHARS` | `1500` | Cap on each `inject: always` note in `_about_me/`. Kept small on purpose: these notes are paid for in every session. Truncation states the real total and the path |
+| `AI_MEM_LESSON_INDEX_LIMIT` | `0` (no limit) | Lesson slugs listed in the launch prompt before it truncates to the newest. Names only -- bodies are never injected |
+| `AI_MEM_NOTE_MAX_CHARS` | `0` (no cap) | Cap on what one inlined note contributes to the launch prompt. Truncation is reported in the terminal and states the real total and the path |
+| `AI_MEM_ABOUT_ME_MAX_CHARS` | `0` (no cap) | Cap on each `inject: always` note in `_about_me/`. Truncation is reported in the terminal and states the real total and the path |
 | `AI_MEM_SEARCH_LIMIT` | `25` | Result lines `ai-mem-search` prints before it truncates. The default is sized for an agent's context window; raise it when you are reading the output yourself (see [How search works](#how-search-works)) |
 | `AI_MEM_HOME` | the module's own directory | Exported by the module when it is sourced, not set by you. A cron job, a launchd agent or any non-interactive shell can re-source the module with `zsh -c 'source "$AI_MEM_HOME/ai-mem.zsh"; ...'` instead of a hard-coded path |
 | `AI_MEM_SEARCH_PER_FILE` | `1` | Lines shown per file once the cap binds. Spreads results across notes instead of on the chattiest one; ignored when every match already fits |

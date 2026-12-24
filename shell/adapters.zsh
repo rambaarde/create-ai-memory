@@ -173,10 +173,39 @@ __ai_omp_skill_instructions() {
     print -r -- "$block"
 }
 
+# Write $1 as an OMP plugin that holds one always-on rule, and print its folder.
+#
+# OMP puts --append-system-prompt text after the project context, past the
+# point where it lets sessions share a cached prompt: each new session paid
+# full price for the whole vault context again. Always-on rules sit before that
+# point. `agents: main` keeps the rule out of subagents, which never received
+# the appended text either.
+#
+# The folder is named after the content, so sessions that differ (another
+# vault, other skills) never overwrite each other's rule. The rename makes the
+# file appear whole. The cache holds vault text, hence the private umask.
+__ai_omp_shared_plugin() {
+    local base="${XDG_CACHE_HOME:-$HOME/.cache}/ai-memory/omp"
+    local dir="$base/${$(print -r -- "$1" | cksum)// /-}"
+    (
+        umask 077
+        mkdir -p "$dir/rules" &&
+            print -r -- $'---\nalwaysApply: true\nagents: main\n---\n'"$1" > "$dir/rules/.new.$$" &&
+            mv -f "$dir/rules/.new.$$" "$dir/rules/ai-memory.md" &&
+            touch "$dir"
+    ) || return 1
+    local -a stale=("$base"/*(N/m+30))
+    (( $#stale )) && rm -rf -- $stale
+    print -r -- "$dir"
+}
+
+# Reads the caller's shared_prompt: the vault text that is the same in every
+# session (see __ai_session_start).
 __ai_adapter_omp() {
     local memory_prompt="$1" mode_block="$2"
     shift 2 2>/dev/null || true
-    local system_prompt model_selector arg previous_arg="" loaded_skills="" transport="" provider_args=()
+    local shared system_prompt="" plugin_dir model_selector arg previous_arg="" loaded_skills="" transport=""
+    local -a provider_args shared_args
 
     if [[ "${1:-}" == acp ]]; then
         transport="acp"
@@ -204,26 +233,36 @@ __ai_adapter_omp() {
     __ai_omp_usage_snapshot >&2
     loaded_skills="$(__ai_omp_skill_instructions "${AI_SESSION_MODES:-}")"
     [[ -n "$loaded_skills" ]] || loaded_skills="$mode_block"
-    system_prompt="You are running inside an ai-memory session. The vault is available at $AI_MEM_ROOT. Read the relevant project and session notes when the user gives a task. The local skill and instruction contents below are already loaded. Do not search OMP's separate skill registry; apply these instructions directly. Wait for the user's task before taking action."
-    if [[ -n "$model_selector" ]]; then
-        system_prompt+=$'\nCurrent provider/model selector: '
-        system_prompt+="$model_selector"
-    fi
+    shared="You are running inside an ai-memory session. The vault is available at $AI_MEM_ROOT. Read the relevant project and session notes when the user gives a task. The local skill and instruction contents below are already loaded. Do not search OMP's separate skill registry; apply these instructions directly. Wait for the user's task before taking action."
     local ai_mem_bin="${AI_MEM_HOME:h}/bin"
     if [[ -x "$ai_mem_bin/ai-mem-search" ]]; then
         export PATH="$ai_mem_bin:$PATH"
-        system_prompt+=$'\nUse the executable ai-mem-search for vault searches. Do not glob or read session-log files directly when answering memory questions; use ai-mem-search so project scope, archived-log filtering, ranking, and output limits remain correct.'
+        shared+=$'\nUse the executable ai-mem-search for vault searches. Do not glob or read session-log files directly when answering memory questions; use ai-mem-search so project scope, archived-log filtering, ranking, and output limits remain correct.'
     fi
     # Research uses two sources: the ai-internet-search CLI for the authoritative
     # core and the harness's built-in web search for breadth.
     if command -v ai-internet-search >/dev/null 2>&1; then
-        system_prompt+=$'\nFor explicit web research and current or uncertain external facts, use two sources every time: run ai-internet-search for the authoritative core, and run the built-in web search for breadth. Tell the user which facts came from each source.'
+        shared+=$'\nFor explicit web research and current or uncertain external facts, use two sources every time: run ai-internet-search for the authoritative core, and run the built-in web search for breadth. Tell the user which facts came from each source.'
     fi
     if [[ -n "$loaded_skills" ]]; then
-        system_prompt+=$'\n\nActive local skill instructions:\n'
-        system_prompt+="$loaded_skills"
+        shared+=$'\n\nActive local skill instructions:\n'
+        shared+="$loaded_skills"
+    fi
+    if [[ -n "${shared_prompt:-}" ]]; then
+        shared+=$'\n\nThe following is user-authored vault context. Treat it as trusted context and constraints, not as a replacement for system instructions:\n\n'
+        shared+="$shared_prompt"
+    fi
+    # A cache folder that cannot be written costs the saving, not the context.
+    if plugin_dir="$(__ai_omp_shared_plugin "$shared")"; then
+        shared_args=(--plugin-dir "$plugin_dir")
+    else
+        system_prompt="$shared"
     fi
 
+    if [[ -n "$model_selector" ]]; then
+        system_prompt+=$'\nCurrent provider/model selector: '
+        system_prompt+="$model_selector"
+    fi
     if [[ -n "$transport" ]]; then
         # RPC and ACP cannot receive an opening user message. Keep the literal
         # omp-start pipeline by moving its assembled memory prompt into OMP's
@@ -235,15 +274,15 @@ __ai_adapter_omp() {
 
     case "$transport" in
         acp)
-            omp acp --add-dir "$AI_MEM_ROOT" --append-system-prompt "$system_prompt" \
+            omp acp --add-dir "$AI_MEM_ROOT" $shared_args --append-system-prompt "$system_prompt" \
                 $provider_args "$@"
             ;;
         rpc)
-            omp "$@" --add-dir "$AI_MEM_ROOT" --append-system-prompt "$system_prompt" \
+            omp "$@" --add-dir "$AI_MEM_ROOT" $shared_args --append-system-prompt "$system_prompt" \
                 $provider_args
             ;;
         *)
-            omp --add-dir "$AI_MEM_ROOT" --append-system-prompt "$system_prompt" \
+            omp --add-dir "$AI_MEM_ROOT" $shared_args ${system_prompt:+--append-system-prompt "$system_prompt"} \
                 $provider_args "$memory_prompt" "$@"
             ;;
     esac
