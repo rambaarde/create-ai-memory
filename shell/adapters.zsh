@@ -131,9 +131,21 @@ __ai_omp_provider_args() {
 
 __ai_omp_usage_snapshot() {
     [[ "${AI_MEM_OMP_SHOW_USAGE:-1}" != 0 ]] || return 0
-    local usage_snapshot
-    usage_snapshot="$(omp usage --redact 2>/dev/null)" || return 0
-    [[ -n "$usage_snapshot" ]] || return 0
+    local usage_snapshot=""
+    local -i fd pid=0
+    zmodload zsh/system 2>/dev/null
+    # OMP asks each provider online. One that never answers must not hold up the session.
+    exec {fd}< <(omp usage --redact 2>/dev/null)
+    # Not $!: zsh leaves that at 0 here, and `kill 0` ends the whole process group.
+    pid=${sysparams[procsubstpid]:-0}
+    IFS= read -r -d '' -t "${AI_MEM_OMP_USAGE_TIMEOUT:-5}" -u $fd usage_snapshot
+    exec {fd}<&-
+    if [[ -z "$usage_snapshot" ]]; then
+        (( pid > 1 )) && kill $pid 2>/dev/null
+        print -r -- "ai-memory: no answer about OMP provider usage; starting without it."
+        return 0
+    fi
+    usage_snapshot="${usage_snapshot%$'\n'}"
     print -r -- "ai-memory: OMP provider usage (weekly/account limits):"
     print -r -- "$usage_snapshot"
 }

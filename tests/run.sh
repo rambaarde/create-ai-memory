@@ -461,6 +461,22 @@ has "$(omp_rule)" "SESSION MODE" "omp adapter injects selected session skills"
 has "$(omp_rule)" $'alwaysApply: true\nagents: main\n---' "omp adapter sends the shared text as an always-on rule for the main agent"
 hasnt "$(<"$OMP_CAPTURE")" "--print" "omp adapter does not use one-shot print mode"
 
+# The usage snapshot asks the providers online, and must not hold up the start.
+OMP_SLOW_BIN="$(mktemp -d)"
+print -r -- $'#!/bin/sh\necho $$ > "$0.pid"\nexec sleep 30' > "$OMP_SLOW_BIN/omp"
+chmod +x "$OMP_SLOW_BIN/omp"
+usage_with() { ( unset -f omp; path=("$OMP_SLOW_BIN" $path); "$@" ) }
+SECONDS=0
+AI_MEM_OMP_USAGE_TIMEOUT=1 usage_with __ai_omp_usage_snapshot > "$OMP_SLOW_BIN/said"
+(( SECONDS < 10 )) && ok "a usage check that hangs does not hold up omp" || nok "a usage check that hangs does not hold up omp (took ${SECONDS}s)"
+has "$(<"$OMP_SLOW_BIN/said")" "starting without it" "omp adapter says that the usage snapshot is left out"
+sleep 1
+[[ "$(<"$OMP_SLOW_BIN/omp.pid")" == <2-> ]] && ok "the hanging usage check did run" || nok "the hanging usage check did run"
+fails 'kill -0 "$(<"$OMP_SLOW_BIN/omp.pid")"' "a usage check that hangs is ended"
+print -r -- $'#!/bin/sh\nsleep 1\necho "Claude 7 days"\necho "12% used"' > "$OMP_SLOW_BIN/omp"
+has "$(usage_with __ai_omp_usage_snapshot)" $'Claude 7 days\n12% used' "omp adapter shows the whole usage snapshot"
+rm -rf "$OMP_SLOW_BIN"
+
 # GUI clients still invoke the literal omp-start function. RPC moves the
 # assembled opening prompt into the system channel because no user turn exists
 # when the process starts.
