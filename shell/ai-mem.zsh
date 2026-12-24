@@ -210,16 +210,16 @@ ai-mem-vault-backup() {
 # target, a target outside the vault, or a diff that would leave nothing --
 # because injecting a note twice merely costs tokens, while dropping one
 # costs the agent context it was promised.
-# Bound what a single note can contribute to the launch prompt.
+# Optionally bound what a single note can contribute to the launch prompt.
 #
-# Every other path into the prompt is already bounded: session-log fields at
-# 500 chars each, the lesson index at 200 slugs, search output at a flat cap,
-# and the project note is a path rather than its contents. The inlined notes
-# were the one exception, so a profile that grows makes EVERY session in
-# EVERY project more expensive, forever, and nothing reports it.
+# Off by default: a note the user keeps as standards must reach the agent
+# whole. An 8,000-char default once dropped half of a 16,000-char profile for
+# months, and the notice inside the prompt was the only sign of it. The cost
+# of a long profile is kept down by caching instead (see __ai_adapter_omp).
 #
-# Truncation states the real total and where to read the rest, because a
-# truncated note the agent cannot tell from a complete one is worse than a
+# With a cap set, truncation is said twice: on stderr for the person who
+# launched, and in the prompt with the real total and where to read the rest.
+# A truncated note the agent cannot tell from a complete one is worse than a
 # long one -- it would answer from half a profile believing it had all of it.
 #
 # The cut lands on a line boundary. Markdown cut mid-line can leave an
@@ -227,8 +227,7 @@ ai-mem-vault-backup() {
 # than as damage.
 __ai_mem_cap_note() {
     local text="$1" source_ref="${2:-the note}"
-    local cap="${AI_MEM_NOTE_MAX_CHARS:-8000}"
-    # 0 disables the cap outright, for anyone who wants the old behaviour.
+    local cap="${AI_MEM_NOTE_MAX_CHARS:-0}"
     if (( cap <= 0 )) || (( ${#text} <= cap )); then
         print -r -- "$text"
         return 0
@@ -239,7 +238,8 @@ __ai_mem_cap_note() {
     # keep the hard cut rather than emitting an empty note.
     [[ -n "${trimmed//[[:space:]]/}" ]] && head_text="$trimmed"
     print -r -- "$head_text"
-    print -r -- "[truncated at ${cap} of ${#text} chars -- read the rest with: cat \"$source_ref\"]"
+    print -r -- "[truncated at ${cap} of ${#text} chars -- tell the user this note was cut, and read the rest with: cat \"$source_ref\"]"
+    print -r -- "ai-memory: only ${cap} of ${#text} characters of $source_ref reach the agent." >&2
 }
 
 __ai_mem_note_contents() {
@@ -592,12 +592,15 @@ __ai_mem_lesson_index() {
     slugs=(${slugs:#_*})
     (( $#slugs )) || return 0
 
-    local limit="${AI_MEM_LESSON_INDEX_LIMIT:-200}"
+    local limit="${AI_MEM_LESSON_INDEX_LIMIT:-0}"
     local total=$#slugs extra=0
-    if (( total > limit )); then
+    if (( limit > 0 && total > limit )); then
         extra=$(( total - limit ))
         slugs=(${slugs[1,$limit]})
     fi
+    # Listed by name, so an edited lesson does not reorder the list and cost
+    # the next session its cached prompt.
+    slugs=(${(o)slugs})
 
     print -r -- "- Lessons already recorded ($total), listed by topic slug only -- the bodies are NOT included here. If one looks relevant to the task at hand, read it with \`ai-mem-search <slug>\` before solving the problem again from scratch."
     print -r -- "  ${(j:, :)slugs}"
@@ -617,8 +620,8 @@ __ai_mem_lesson_index() {
 #   anything else      -> one index line naming the file and `read_when:`,
 #                         the trigger that tells the agent WHEN to open it.
 #                         A bare link with no trigger is routinely ignored.
-# An `always` note is capped separately and tightly (AI_MEM_ABOUT_ME_MAX_CHARS),
-# so growth there shows up as a truncation notice instead of silent bloat.
+# AI_MEM_ABOUT_ME_MAX_CHARS caps an `always` note separately. Off by default,
+# like AI_MEM_NOTE_MAX_CHARS: a hard "no" that is cut is not in force.
 #
 # A note that is still only template scaffolding (headings, blockquotes,
 # [bracketed] placeholder bullets) is skipped: pointing the agent at a blank
@@ -636,7 +639,7 @@ __ai_mem_about_me() {
     notes=("$dir"/*.md(N.on))
     (( $#notes )) || return 0
 
-    local f fm inject read_when body cap="${AI_MEM_ABOUT_ME_MAX_CHARS:-1500}"
+    local f fm inject read_when body cap="${AI_MEM_ABOUT_ME_MAX_CHARS:-0}"
     local -a index_lines
     for f in $notes; do
         [[ "${f:t}" == _* ]] && continue
@@ -756,15 +759,64 @@ __ai_mem_extra_entries() {
             __ai_mem_note_contents "$entry"
             print
         elif [[ -d "$entry" ]]; then
-            local -a notes=("$entry"/*.md(N.om:t:r))
+            local -a notes=("$entry"/*.md(N.on:t:r))
             (( $#notes )) || continue
-            print -r -- "- ${name}/ (folder, ${#notes} notes, bodies not included; read one with \`ai-mem-search <name>\`): ${(j:, :)notes[1,200]}"
+            print -r -- "- ${name}/ (folder, ${#notes} notes, bodies not included; read one with \`ai-mem-search <name>\`): ${(j:, :)notes}"
             print
         fi
     done
 }
 
+# The launch prompt is two parts, stable text first. Providers cache a prompt
+# by its unchanged beginning, so one session-specific line placed early makes
+# every new session pay full price for everything after it.
 __ai_mem_context_prompt() {
+    __ai_mem_context_shared || return 1
+    print
+    __ai_mem_context_session "$@"
+}
+
+# What is the same in every session of every project: notes, note names, and
+# how to use the vault. Nothing here may depend on the project or the time.
+__ai_mem_context_shared() {
+    __ai_mem_paths
+    # Hard "no"s go first: models follow early instructions most reliably.
+    # Each block carries its own trailing newline so an absent _about_me/
+    # leaves no gap.
+    # AI_MEM_CONTEXT_LOAD picks which vault entries go into the prompt (see
+    # __ai_mem_loads). Unset keeps the built-in set; a name outside it adds a note.
+    local about_always="" about_index="" global_block="" standards_block="" lessons_block=""
+    local extra_block
+    if __ai_mem_loads _about_me 1; then
+        about_always="$(__ai_mem_about_me always)" || return 1
+        about_index="$(__ai_mem_about_me index)" || return 1
+    fi
+    [[ -n "$about_always" ]] && about_always+=$'\n\n'
+    [[ -n "$about_index" ]] && about_index+=$'\n'
+    __ai_mem_loads "${AI_MEM_GLOBAL:t}" 1 && global_block="- Global profile:"$'\n'"$(__ai_mem_note_contents "$AI_MEM_GLOBAL")"$'\n\n'
+    __ai_mem_loads "${AI_MEM_STANDARDS:t}" 1 && standards_block="- Standards:"$'\n'"$(__ai_mem_note_contents "$AI_MEM_STANDARDS")"$'\n\n'
+    __ai_mem_loads _lessons 1 && lessons_block="$(__ai_mem_lesson_index)"
+    extra_block="$(__ai_mem_extra_entries)"
+    [[ -n "$extra_block" ]] && extra_block+=$'\n\n'
+
+    cat <<EOF
+Read these notes before doing anything else:
+${about_always}${global_block}${standards_block}${extra_block}${about_index}$lessons_block
+
+Use the Obsidian vault as the persistent memory layer.
+Treat the global profile and standards note as the shared baseline for every run.
+Keep durable preferences and project facts in the vault, and keep the active session log updated with decisions, blockers, and next steps.
+For anything not covered in your notes -- a decision from further back, a different project, a health check on the vault's links -- run \`ai-mem-search <term> [project]\` or \`ai-mem-lint\` yourself. Search is case-insensitive and matches literally, and its output is capped: if it reports results hidden, narrow with a project argument or a more specific term rather than assuming you have seen everything. Start broad and narrow from there -- a first query that is too specific is the usual way to miss what you were looking for.
+When you hit a blocker -- an error you do not immediately understand, a test failing for an unclear reason, a decision you cannot settle from the code in front of you, or a second failed attempt at the same thing -- search the vault BEFORE guessing again. You have likely been here before, and \`_lessons/\` exists because the answer usually was written down; lessons are ranked above session logs in the results, so a hit under \`_lessons/\` is the recorded fix.
+Search a few distinctive words, not a whole sentence. The exact phrase is tried first. If it has no hits, each word is tried, and notes that hold more of the words rank first. A bare tool name alone ('sed', 'git') returns hundreds of irrelevant lines, so add a word from the symptom.
+If the user asks to see, open or browse their memory rather than search it, run \`ai-mem-serve\` -- it opens the vault as a graph in their browser, and is safe to run again if it is already up.
+When you hit a mistake, decision, or solution worth remembering across projects (not just this one), run \`ai-lesson <topic-slug> <problem> <solution>\` -- e.g. \`ai-lesson rate-limiting "a fixed-window limiter kept losing bursts of legitimate traffic" "switched to a token bucket, which absorbs bursts correctly"\`. It appends a dated Problem/Solution entry to a cross-project note at _lessons/<topic-slug>.md; ai-mem-search already covers it.
+EOF
+}
+
+# What belongs to this session alone: its project, the session before it, and
+# its log.
+__ai_mem_context_session() {
     __ai_mem_paths
     local project_note="${1:-}"
     local previous_session_note="${2:-}"
@@ -817,41 +869,11 @@ __ai_mem_context_prompt() {
     if [[ -n "$session_note" && ! -e "$session_note" ]]; then
         session_state=" -- not created yet; the first ai-note or session-log write creates it at this path"
     fi
-    # Hard "no"s go first: models follow early instructions most reliably,
-    # and the note cap truncates from the end. The index sits with the other
-    # pointers. Each block carries its own trailing newline so an absent
-    # _about_me/ leaves the prompt byte-identical to before.
-    # AI_MEM_CONTEXT_LOAD picks which vault entries go into the prompt (see
-    # __ai_mem_loads). Unset keeps the built-in set; a name outside it adds a note.
-    local about_always="" about_index="" global_block="" standards_block="" lessons_block=""
-    local extra_block
-    if __ai_mem_loads _about_me 1; then
-        about_always="$(__ai_mem_about_me always)" || return 1
-        about_index="$(__ai_mem_about_me index)" || return 1
-    fi
-    [[ -n "$about_always" ]] && about_always+=$'\n\n'
-    [[ -n "$about_index" ]] && about_index+=$'\n'
-    __ai_mem_loads "${AI_MEM_GLOBAL:t}" 1 && global_block="- Global profile:"$'\n'"$(__ai_mem_note_contents "$AI_MEM_GLOBAL")"$'\n\n'
-    __ai_mem_loads "${AI_MEM_STANDARDS:t}" 1 && standards_block="- Standards:"$'\n'"$(__ai_mem_note_contents "$AI_MEM_STANDARDS")"$'\n\n'
-    __ai_mem_loads _lessons 1 && lessons_block="$(__ai_mem_lesson_index)"
-    extra_block="$(__ai_mem_extra_entries)"
-    [[ -n "$extra_block" ]] && extra_block+=$'\n\n'
-
     cat <<EOF
-Read these notes before doing anything else:
-${about_always}${global_block}${standards_block}${extra_block}${about_index}- Project context: $project_label$project_state
+This session:
+- Project context: $project_label$project_state
 $previous_session_block
 - Active session log: $session_note$session_state
-$lessons_block
-
-Use the Obsidian vault as the persistent memory layer.
-Treat the global profile and standards note as the shared baseline for every run.
-Keep durable preferences and project facts in the vault, and keep the active session log updated with decisions, blockers, and next steps.
-For anything not covered above -- a decision from further back, a different project, a health check on the vault's links -- run \`ai-mem-search <term> [project]\` or \`ai-mem-lint\` yourself. Search is case-insensitive and matches literally, and its output is capped: if it reports results hidden, narrow with a project argument or a more specific term rather than assuming you have seen everything. Start broad and narrow from there -- a first query that is too specific is the usual way to miss what you were looking for.
-When you hit a blocker -- an error you do not immediately understand, a test failing for an unclear reason, a decision you cannot settle from the code in front of you, or a second failed attempt at the same thing -- search the vault BEFORE guessing again. You have likely been here before, and \`_lessons/\` exists because the answer usually was written down; lessons are ranked above session logs in the results, so a hit under \`_lessons/\` is the recorded fix.
-Search a few distinctive words, not a whole sentence. The exact phrase is tried first. If it has no hits, each word is tried, and notes that hold more of the words rank first. A bare tool name alone ('sed', 'git') returns hundreds of irrelevant lines, so add a word from the symptom.
-If the user asks to see, open or browse their memory rather than search it, run \`ai-mem-serve\` -- it opens the vault as a graph in their browser, and is safe to run again if it is already up.
-When you hit a mistake, decision, or solution worth remembering across projects (not just this one), run \`ai-lesson <topic-slug> <problem> <solution>\` -- e.g. \`ai-lesson rate-limiting "a fixed-window limiter kept losing bursts of legitimate traffic" "switched to a token bucket, which absorbs bursts correctly"\`. It appends a dated Problem/Solution entry to a cross-project note at _lessons/<topic-slug>.md; ai-mem-search already covers it.
 EOF
 }
 
@@ -1070,8 +1092,16 @@ __ai_session_start() {
     export AI_SESSION_MODES="$session_modes"
     export AI_SESSION_STYLE_LABEL="$mode_block"
 
-    local memory_prompt
-    memory_prompt="$(__ai_mem_context_prompt "$project_note" "$previous_session_note" "$session_note")"
+    # The omp adapter sends the shared part where OMP caches it across
+    # sessions, so it gets that part separately. zsh scopes locals
+    # dynamically: the adapter called below sees shared_prompt.
+    local memory_prompt shared_prompt=""
+    if [[ "$launcher" == omp ]]; then
+        shared_prompt="$(__ai_mem_context_shared)" || return 1
+        memory_prompt="$(__ai_mem_context_session "$project_note" "$previous_session_note" "$session_note")"
+    else
+        memory_prompt="$(__ai_mem_context_prompt "$project_note" "$previous_session_note" "$session_note")"
+    fi
 
     # OMP receives the selected skill files through its system-prompt channel;
     # do not duplicate the short picker blocks in its opening user message,

@@ -72,12 +72,9 @@ function pinSessionLog(text) {
 function zsh(snippet) {
   const r = spawnSync('zsh', ['-c', `source ${JSON.stringify(MODULE)} >/dev/null 2>&1\n${snippet}`], {
     encoding: 'utf8',
-    // GUI context must include the complete profile and standards by default.
-    // Callers can still set AI_MEM_NOTE_MAX_CHARS to restore a smaller cap.
     env: {
       ...process.env,
       AI_MEM_ROOT: VAULT,
-      AI_MEM_NOTE_MAX_CHARS: process.env.AI_MEM_NOTE_MAX_CHARS ?? '0',
       AI_MEM_FORCE_PROJECT: GUI_PROJECT,
       AI_MEM_GLOBALIZE_ROOT: GUI_ROOT,
       AI_MEM_GLOBAL_SESSION: '1',
