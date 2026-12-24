@@ -738,8 +738,9 @@ selected session skills go in as an always-on OMP rule, kept in
 `~/.cache/ai-memory/omp`, so OMP can reuse them across sessions. It also
 prints the active OMP provider/model selector plus a redacted
 provider-usage snapshot before the TUI opens. The snapshot includes
-weekly/account limits when the provider exposes them. Set
-`AI_MEM_OMP_SHOW_USAGE=0` to skip that preflight check. Plain `omp` is
+weekly/account limits when the provider exposes them. If the providers do not
+answer within 5 seconds (`AI_MEM_OMP_USAGE_TIMEOUT`), the session starts
+without it. Set `AI_MEM_OMP_SHOW_USAGE=0` to skip that preflight check. Plain `omp` is
 unchanged; it does not load the ai-memory vault or session context.
 
 GUI clients that need OMP RPC or ACP can still invoke the literal `omp-start`
@@ -909,6 +910,7 @@ git -C <repo> config core.hooksPath .githooks
 | `AI_MEM_AGENTS` | compatibility alias | Older installs may keep using this name; `AI_MEM_HARNESSES` takes precedence |
 | `AI_MEM_PREFERRED_HARNESS` | empty | Optional override used by every `*-start`; e.g. `omp` makes `codex-start` launch OMP while keeping the familiar entry point |
 | `AI_MEM_OMP_SHOW_USAGE` | `1` | Show OMP's redacted provider/account usage snapshot before an ai-memory OMP session; set to `0` to skip |
+| `AI_MEM_OMP_USAGE_TIMEOUT` | `5` | Seconds to wait for that snapshot; without an answer the session starts without it |
 | `AI_MEM_SKILLS` / `AI_MEM_SKILL_ORDER` | empty | Your per-session skills (see above) |
 | `AI_MEM_NONINTERACTIVE` | empty | Skip the terminal skill picker while keeping the literal `*-start` session pipeline; intended for GUI RPC/ACP launchers |
 | `AI_MEM_MANUAL_SKILLS` | empty | Pipe-separated skill keys to inject without the picker; also supplies skills for noninteractive launchers |
