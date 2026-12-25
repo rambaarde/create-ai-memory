@@ -1439,7 +1439,7 @@ fi
 # declared one except the session log, so a vault in real use accumulates
 # hundreds of non-conforming notes.
 for tmpl in _Global_Profile.md _Standards.md _projects/_project_template.md \
-            _lessons/_lesson_template.md _session_logs/_session_template.md; do
+            _projects/_domain_template.md _lessons/_lesson_template.md _session_logs/_session_template.md; do
   if grep -qm1 '^type: ' "$REPO_ROOT/vault-template/$tmpl"; then
     ok "shipped template declares a type: $tmpl"
   else
@@ -1765,6 +1765,33 @@ FILLED_PROMPT="$(AI_MEM_ROOT="$BLANKVAULT" zsh -c '
   ai-context
 ' 2>/dev/null)"
 hasnt "$FILLED_PROMPT" "NOT YET FILLED IN" "a filled project note is not flagged"
+
+# --- a project's domain note (users, words, business rules) --------------------
+# Linked only from inside a long project note, it was easy to miss, so the
+# launch prompt names it -- and stays silent for a project that has none.
+domain_vault() {
+  AI_MEM_ROOT="$BLANKVAULT" zsh -c '
+    source "'"$REPO_ROOT"'/shell/ai-mem.zsh"
+    cd "'"$WORK"'"
+    '"$1" 2>&1
+}
+DOMAIN_NOTE="$BLANKVAULT/_projects/$(basename "$WORK")-domain.md"
+exists "$BLANKVAULT/_projects/_domain_template.md" "a new vault gets the domain note template"
+hasnt "$FILLED_PROMPT" "Users and domain:" "a project without a domain note gets no domain line"
+
+cp "$BLANKVAULT/_projects/_domain_template.md" "$DOMAIN_NOTE"
+has "$(domain_vault ai-context)" "$DOMAIN_NOTE -- NOT YET FILLED IN" "an unfilled domain note is flagged, not passed off as facts"
+
+perl -i -pe 's/\Q[Persona name]\E/Ana/' "$DOMAIN_NOTE"
+DOMAIN_PROMPT="$(domain_vault ai-context)"
+has "$DOMAIN_PROMPT" "$DOMAIN_NOTE -- read it before" "the launch prompt names the domain note and when to read it"
+hasnt "$DOMAIN_PROMPT" "Gets stuck on" "the domain note's text stays out of the launch prompt"
+hasnt "$(AI_MEM_GLOBAL_SESSION=1 domain_vault ai-context)" "Users and domain:" "a session with no project gets no domain line"
+
+hasnt "$(domain_vault ai-mem-lint)" "$DOMAIN_NOTE" "ai-mem-lint accepts a domain note that has a project note"
+mv "$DOMAIN_NOTE" "$BLANKVAULT/_projects/nobody-domain.md"
+has "$(domain_vault ai-mem-lint)" "nobody-domain.md" "ai-mem-lint still reports a domain note with no project note"
+hasnt "$(domain_vault 'ai-mem-search "smallest fix"')" "_domain_template.md" "search skips the domain template"
 
 # --- what a new user actually gets ------------------------------------------
 # The README documents ai-mem-serve and ai-mem-mcp prominently, and neither
