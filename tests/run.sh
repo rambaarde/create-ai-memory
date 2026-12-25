@@ -90,6 +90,51 @@ succeeds 'zsh -c "source \$AI_MEM_HOME/ai-mem.zsh; type ai-mem-sleep >/dev/null"
 # --- 2. project resolution = git repo basename --------------------------------
 is "$(__ai_mem_resolve_project)" "demoproj" "project resolves to the git repo dir name"
 
+# A project note can list its repos: a product split over several repos then
+# has one project. Run in a vault of its own.
+OWNERVAULT="$(mktemp -d)/_Ai_Memory"
+AI_MEM_ROOT="$OWNERVAULT" "$REPO_ROOT/install.sh" >/dev/null
+OWNERDIR="$(mktemp -d)"
+git init -q "$OWNERDIR/shop-web"
+git -C "$OWNERDIR/shop-web" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$OWNERDIR/shop-web" worktree add -q "$OWNERDIR/shop-web-fix" 2>/dev/null
+git init -q "$OWNERDIR/other"
+mkdir "$OWNERDIR/shop-web/src"
+in_owner_repo() { # <folder> <zsh code>
+  ( cd "$OWNERDIR/$1" && env -u AI_MEM_PROJECT_DIR -u AI_MEM_SESSION_DIR AI_MEM_ROOT="$OWNERVAULT" \
+      zsh -f -c "source '$REPO_ROOT/shell/ai-mem.zsh'; $2" 2>&1 )
+}
+is "$(in_owner_repo shop-web __ai_mem_resolve_project)" "shop-web" "a repo no note lists keeps its folder name"
+
+print -rl -- "---" "type: ai-project-context" "repos: [shop-api, \"shop-web\"]" "---" "# Shop" > "$OWNERVAULT/_projects/shop.md"
+is "$(in_owner_repo shop-web __ai_mem_resolve_project)" "shop" "a listed repo belongs to the project that lists it"
+is "$(in_owner_repo shop-web/src __ai_mem_resolve_project)" "shop" "a folder inside a listed repo belongs to it too"
+is "$(in_owner_repo shop-web-fix __ai_mem_resolve_project)" "shop" "a worktree of a listed repo belongs to it too"
+is "$(in_owner_repo other __ai_mem_resolve_project)" "other" "a repo that is not listed keeps its own name"
+
+print -r -- "Who uses the shop." > "$OWNERVAULT/_projects/shop-domain.md"
+OWNER_CTX="$(in_owner_repo shop-web ai-context)"
+has "$OWNER_CTX" "_projects/shop.md" "a listed repo loads the owner's project note"
+has "$OWNER_CTX" "_projects/shop-domain.md" "a listed repo loads the owner's domain note"
+has "$OWNER_CTX" "_session_logs/shop/shop-" "a listed repo logs to the owner's session logs"
+in_owner_repo other 'ai-context shop-web' >/dev/null
+[[ ! -e "$OWNERVAULT/_projects/shop-web.md" ]] \
+  && ok "naming a listed repo does not create a project for it" \
+  || nok "naming a listed repo does not create a project for it"
+print -r -- "zebra receipt" >> "$OWNERVAULT/_session_logs/shop/shop-2020-01-01_00-00-00.md"
+has "$(in_owner_repo other 'ai-mem-search "zebra receipt" shop-web')" "zebra receipt" "search accepts a listed repo's name"
+
+print -rl -- "---" "repos:" "  - shop-api" "  - shop-web" "status: active" "---" > "$OWNERVAULT/_projects/shop.md"
+is "$(in_owner_repo shop-web __ai_mem_resolve_project)" "shop" "the list form Obsidian writes works too"
+print -rl -- "---" "status: active" "---" "repos: [shop-web]" > "$OWNERVAULT/_projects/shop.md"
+is "$(in_owner_repo shop-web __ai_mem_resolve_project)" "shop-web" "repos: in the body of a note is ignored"
+
+# The commit hook names the same project, or it would refuse every commit.
+print -rl -- "---" "repos: [shop-web]" "---" > "$OWNERVAULT/_projects/shop.md"
+print -rl -- "feat(shop): add a receipt" "" "- Print the receipt after each sale." "- Keep the last ten receipts for a reprint." "- Show the store name at the top." > "$OWNERDIR/msg"
+HOOK_OUT="$(in_owner_repo shop-web "ai-context >/dev/null; sh '$REPO_ROOT/hooks/git/commit-msg' '$OWNERDIR/msg' && print accepted")"
+has "$HOOK_OUT" "accepted" "the commit hook accepts a listed repo with its context loaded"
+
 # --- 3. session prep creates notes and exports state --------------------------
 resolved="$(__ai_mem_prepare_session)"
 project="${resolved%%|*}"; rest="${resolved#*|}"

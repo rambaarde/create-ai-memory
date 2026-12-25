@@ -554,6 +554,24 @@ Two limits, so you can trust it the right amount:
   [27 datasets](https://arxiv.org/abs/2612.39256), personas helped models catch
   more real problems, and also raised more false alarms. A real user decides.
 
+### One project, several repos
+
+A project is named after its repo folder. When a product has more than one
+repo, list them in the project note, and they all share it:
+
+```yaml
+---
+type: ai-project-context
+project_name: checkout
+repos: [checkout-api, checkout-web]
+---
+```
+
+A session started in `checkout-web`, or in any git worktree of it, now gets
+`checkout`'s project note, domain note, last session and session log. A repo
+that no note lists is still its own project. If you use the
+[commit guard](#git-commit-guard), copy `commit-msg` into those repos again.
+
 ### Lessons are indexed, not injected
 
 `_lessons/` entries are the only notes true across projects, and the hardest
@@ -889,7 +907,8 @@ the vault path and the module path explicitly:
 ## AI memory vault
 Before you answer a question about a project, load its context:
 `AI_MEM_ROOT=/abs/path/_Ai_Memory zsh -c 'source /abs/path/create-ai-memory/shell/ai-mem.zsh; ai-context <project>'`
-- <project> is the name the user gives, or the git repo folder name.
+- <project> is the name the user gives, or the git repo folder name. A repo
+  listed under `repos:` in a project note loads that project.
 - If the user gives no project and the folder is not a git repo, STOP and ask.
   A folder that is not a repo does not give a project name. Do not guess.
 - If `_projects/<project>.md` does not exist, ask before you continue:
