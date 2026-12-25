@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/rambaarde/create-ai-memory/compare/v0.22.0...v0.23.0) (2026-12-25)
+
+
+### Features
+
+* **shell:** let a project note list the repos it covers ([9854e7d](https://github.com/rambaarde/create-ai-memory/commit/9854e7dbaacd8717540d1927d0a42b776dadff18))
+
 ## [0.22.0](https://github.com/rambaarde/create-ai-memory/compare/v0.21.1...v0.22.0) (2026-12-25)
 
 
