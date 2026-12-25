@@ -55,6 +55,7 @@ Three layers, each injected at the right scope:
 | **Global** | `_Global_Profile.md`, `_Standards.md` | every session | your rules, commit policy |
 | **About me** | `_about_me/*.md` | every session: hard "no"s in full, the rest as an index | non-negotiables, wants, interests, values, expertise |
 | **Project** | `_projects/<repo>.md` | sessions in that repo | purpose, architecture, constraints, decisions |
+| **Domain** | `_projects/<repo>-domain.md` (optional) | sessions in that repo, as a path | who uses it, their words, the business rules |
 | **Session** | `_session_logs/<repo>/<timestamp>.md` | next session as carryover | what changed, blockers, next steps |
 
 The prior session's outcome is **inlined into the opening prompt**, not left
@@ -497,6 +498,7 @@ that can grow without limit is a cost that compounds silently.
 | Previous session outcome | 4 fields, 500 chars each |
 | Lesson index | every slug, names only; optional cap with `AI_MEM_LESSON_INDEX_LIMIT` |
 | Project note | **a path, not its contents** |
+| Domain note | one line with its path, only when the project has one |
 | `ai-mem-search` output | flat: 765 matches cost the same as 240 |
 
 The profile and standards are the exception, because they are rules you wrote
@@ -521,6 +523,36 @@ distinguish from a complete one is worse than a long one: it would answer
 from half a profile believing it had all of it. The cut also lands on a line
 boundary, because Markdown severed mid-line can leave half a heading or an
 unterminated code fence, which reads as content rather than as damage.
+
+### Who uses it: domain notes
+
+An agent can read your code. It cannot read who opens the app, what they call
+things, or which rule the client agreed to on a call. Put that in one note per
+project:
+
+```bash
+cd "$AI_MEM_ROOT/_projects"
+cp _domain_template.md checkout-api-domain.md
+```
+
+Once the file exists, every session in that repo is told where it is and to
+read it before it touches a screen, a message or a business rule. Projects
+without one see no change.
+
+The template has five parts: who uses it, words, rules, how the work flows,
+and what is not known yet. It also carries the four questions of a
+[cognitive walkthrough](https://www.nngroup.com/articles/cognitive-walkthroughs),
+a method for finding what stops a first-time user. Ask your agent: *"Do this
+task as Ana and tell me where she gets stuck."*
+
+Two limits, so you can trust it the right amount:
+
+- **Keep it to what the code cannot show.** General repository overviews did
+  not help agents finish tasks, and raised cost by over 20%
+  ([study](https://arxiv.org/abs/2602.11988)).
+- **A persona finds problems to check, not proof.** In a study of
+  [27 datasets](https://arxiv.org/abs/2612.39256), personas helped models catch
+  more real problems, and also raised more false alarms. A real user decides.
 
 ### Lessons are indexed, not injected
 
@@ -669,6 +701,8 @@ $AI_MEM_ROOT/
   _projects/
     _project_template.md       scaffold for new project notes
     <repo>.md                  per-project durable context
+    _domain_template.md        scaffold for domain notes
+    <repo>-domain.md           users, words and business rules (optional)
   _session_logs/
     _session_template.md       scaffold for new session logs
     <repo>/
