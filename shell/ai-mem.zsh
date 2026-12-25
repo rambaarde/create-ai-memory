@@ -283,6 +283,42 @@ __ai_mem_note_contents() {
     __ai_mem_cap_note "$unique" "$note_path"
 }
 
+# Print the project whose note lists one of the given repo names under `repos:`
+# in its frontmatter, or nothing. A product split over several repos has one
+# project note; without this, each repo folder is a project of its own and its
+# sessions never see that note. The first name wins over the second.
+__ai_mem_repo_owner() {
+    __ai_mem_paths
+    local -a notes=("$AI_MEM_PROJECT_DIR"/*.md(N))
+    (( $#notes )) || return 0
+    # Obsidian rewrites an inline list as one "- name" line per item, so both
+    # forms count.
+    awk -v first="${1:-}" -v second="${2:-}" '
+        function check(list,    items, n, i) {
+            gsub(/[]["\047]/, "", list)
+            n = split(list, items, ",")
+            for (i = 1; i <= n; i++) {
+                gsub(/^[ \t]+|[ \t\r]+$/, "", items[i])
+                if (items[i] == "") continue
+                if (items[i] == first && by_first == "") by_first = FILENAME
+                if (items[i] == second && by_second == "") by_second = FILENAME
+            }
+        }
+        FNR == 1 { front = ($0 ~ /^---[ \t\r]*$/); in_repos = 0; next }
+        !front { next }
+        /^---[ \t\r]*$/ { front = 0; next }
+        /^repos:/ { sub(/^repos:/, ""); check($0); in_repos = 1; next }
+        in_repos && /^[ \t]*-[ \t]/ { sub(/^[ \t]*-/, ""); check($0); next }
+        { in_repos = 0 }
+        END {
+            owner = by_first != "" ? by_first : by_second
+            sub(/.*\//, "", owner)
+            sub(/\.md$/, "", owner)
+            if (owner != "") print owner
+        }
+    ' "${notes[@]}"
+}
+
 __ai_mem_resolve_project() {
     # GUI/MCP clients have no repository context, so callers may force a
     # memory bucket explicitly. Normal terminal launchers leave this unset.
@@ -297,7 +333,13 @@ __ai_mem_resolve_project() {
     local git_root=""
     git_root="$(git rev-parse --show-toplevel 2>/dev/null)" || true
     if [[ -n "$git_root" ]]; then
-        basename "$git_root"
+        # A worktree has its own folder name, so also ask for the repo it
+        # belongs to.
+        local common_dir="" main_repo="" owner
+        common_dir="$(git rev-parse --git-common-dir 2>/dev/null)" || true
+        [[ "${common_dir:t}" == .git ]] && main_repo="${common_dir:A:h:t}"
+        owner="$(__ai_mem_repo_owner "${git_root:t}" "$main_repo")"
+        print -r -- "${owner:-${git_root:t}}"
         return 0
     fi
 
@@ -439,6 +481,10 @@ __ai_mem_prepare_session() {
     local project_name="${1:-}"
     if [[ -z "$project_name" ]]; then
         project_name="$(__ai_mem_resolve_project)"
+    else
+        # An agent often passes the repo folder name.
+        local owner="$(__ai_mem_repo_owner "$project_name")"
+        project_name="${owner:-$project_name}"
     fi
 
     __ai_mem_ensure_vault || return 1
@@ -1937,6 +1983,8 @@ ai-mem-search() {
 
     local search_root="$AI_MEM_ROOT"
     if [[ -n "$project" ]]; then
+        local owner="$(__ai_mem_repo_owner "$project")"
+        project="${owner:-$project}"
         search_root="$(__ai_mem_project_session_dir "$project")"
         if [[ ! -d "$search_root" ]]; then
             print -r -- "ai-mem-search: no session logs for project '$project'"

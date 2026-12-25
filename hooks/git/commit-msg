@@ -37,7 +37,13 @@ require_vault_context() {
   fi
 
   repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || return 1
-  project_name="$(basename "$repo_root")"
+  # The module names the token, so ask it: a repo can belong to another project
+  # (`repos:` in a project note). Without the module, use the folder name.
+  project_name=''
+  if [ -f "${AI_MEM_HOME:-}/ai-mem.zsh" ]; then
+    project_name="$(zsh -f -c 'source "$AI_MEM_HOME/ai-mem.zsh" && __ai_mem_resolve_project' 2>/dev/null)" || project_name=''
+  fi
+  [ -n "$project_name" ] || project_name="$(basename "$repo_root")"
   ready_dir="$AI_MEM_ROOT/_session_logs/.context-ready"
   ready_file="$ready_dir/$project_name.token"
 

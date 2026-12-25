@@ -2,6 +2,7 @@
 type: ai-project-context
 project_name: [Insert Project Name]
 repo_root: [Insert Repo Root]
+repos: []
 status: active
 ---
 
