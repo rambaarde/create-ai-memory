@@ -9,6 +9,7 @@ status: active
 * **Purpose:** [What problem this repository solves]
 * **Current Objective:** [The main outcome you are working toward]
 * **Success Criteria:** [How you know the work is done]
+* **Users and domain:** [If real people or business rules are involved, copy `_domain_template.md` to `<this note's name>-domain.md` and link it here. If not, delete this line]
 
 # Architecture at a Glance
 * **Stack:** [Core languages, frameworks, and services]

@@ -90,6 +90,7 @@ copy_if_absent "$HERE/vault-template/_Global_Profile.md"                 "$AI_ME
 copy_if_absent "$HERE/vault-template/_Standards.md"                      "$AI_MEM_ROOT/_Standards.md"
 copy_if_absent "$HERE/vault-template/_about_me"                          "$AI_MEM_ROOT/_about_me"
 copy_if_absent "$HERE/vault-template/_projects/_project_template.md"     "$AI_MEM_ROOT/_projects/_project_template.md"
+copy_if_absent "$HERE/vault-template/_projects/_domain_template.md"      "$AI_MEM_ROOT/_projects/_domain_template.md"
 copy_if_absent "$HERE/vault-template/_session_logs/_session_template.md" "$AI_MEM_ROOT/_session_logs/_session_template.md"
 copy_if_absent "$HERE/vault-template/_lessons/_lesson_template.md"       "$AI_MEM_ROOT/_lessons/_lesson_template.md"
 

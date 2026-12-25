@@ -375,8 +375,8 @@ __ai_mem_ensure_vault() {
     mkdir -p "$AI_MEM_PROJECT_DIR" "$AI_MEM_SESSION_DIR" "$AI_MEM_ROOT/_lessons"
     local rel
     for rel in _Global_Profile.md _Standards.md \
-               _projects/_project_template.md _session_logs/_session_template.md \
-               _lessons/_lesson_template.md; do
+               _projects/_project_template.md _projects/_domain_template.md \
+               _session_logs/_session_template.md _lessons/_lesson_template.md; do
         local src="$AI_MEM_TEMPLATE_SRC/$rel" dst="$AI_MEM_ROOT/$rel"
         if [[ -f "$src" && ! -f "$dst" ]]; then
             __ai_mem_guard "$dst" || return 1
@@ -862,6 +862,19 @@ __ai_mem_context_session() {
     fi
     local project_label="$project_note"
     [[ -n "$project_label" ]] || project_label="none (GUI/MCP global memory; no repository context)"
+
+    # Who uses the project and its business rules, when the project has such a
+    # note. It gets its own line because a link inside the project note is easy
+    # to miss. Only the path: the note is read when the task needs it.
+    local domain_block="" domain_note="${project_note:r}-domain.md"
+    if [[ -n "$project_note" && -f "$domain_note" ]]; then
+        domain_block=$'\n'"- Users and domain: $domain_note"
+        if grep -qF '[Persona name]' "$domain_note" 2>/dev/null; then
+            domain_block+=" -- NOT YET FILLED IN: ask the user who uses this project before relying on it."
+        else
+            domain_block+=" -- read it before you design, change or review a screen, a message or a business rule. For a screen, do the task as the persona it affects, using the questions in the note."
+        fi
+    fi
     # A global (GUI/MCP) log is created on the first write, so its path may
     # not exist yet. Say so; an agent that tries to read it would otherwise
     # take "not found" for an error.
@@ -871,7 +884,7 @@ __ai_mem_context_session() {
     fi
     cat <<EOF
 This session:
-- Project context: $project_label$project_state
+- Project context: $project_label$project_state$domain_block
 $previous_session_block
 - Active session log: $session_note$session_state
 EOF
@@ -1510,7 +1523,9 @@ ai-mem-lint() {
     done < <(find "$AI_MEM_SESSION_DIR" -maxdepth 2 -name "*.md" -print0 2>/dev/null)
 
     while IFS= read -r -d '' f; do
-        [[ "${f:t}" == "_project_template.md" ]] && continue
+        [[ "${f:t}" == _*_template.md ]] && continue
+        # A domain note belongs to its project note, not to a session log.
+        [[ "$f" == *-domain.md && -f "${f%-domain.md}.md" ]] && continue
         pname="${f:t:r}"
         if ! grep -rq -- "\[\[${pname}\]\]" "$AI_MEM_SESSION_DIR" 2>/dev/null; then
             print -r -- "unreferenced project note (no session log links to it): $f"
@@ -1943,7 +1958,7 @@ ai-mem-search() {
     # of the hot search path (their durable content lives on in a lesson). They
     # stay in git and on disk, just not in a default search. .ai-mem holds the
     # recall log (see __ai_mem_log_recall), whose queries must not match.
-    raw="$(grep -rniF --exclude-dir=.git --exclude-dir=_archive --exclude-dir=.ai-mem --exclude='_session_template.md' --exclude='_project_template.md' --exclude='_lesson_template.md' -- "$term" "$search_root" 2>/dev/null)"
+    raw="$(grep -rniF --exclude-dir=.git --exclude-dir=_archive --exclude-dir=.ai-mem --exclude='_session_template.md' --exclude='_project_template.md' --exclude='_domain_template.md' --exclude='_lesson_template.md' -- "$term" "$search_root" 2>/dev/null)"
 
     # Exact phrase first, then each word. A multi-word term used to be one
     # literal phrase, so word order decided whether anything came back:
@@ -1960,7 +1975,7 @@ ai-mem-search() {
             local -a patterns
             local w
             for w in $words; do patterns+=(-e "$w"); done
-            raw="$(grep -rniF --exclude-dir=.git --exclude-dir=_archive --exclude-dir=.ai-mem --exclude='_session_template.md' --exclude='_project_template.md' --exclude='_lesson_template.md' "${patterns[@]}" "$search_root" 2>/dev/null)"
+            raw="$(grep -rniF --exclude-dir=.git --exclude-dir=_archive --exclude-dir=.ai-mem --exclude='_session_template.md' --exclude='_project_template.md' --exclude='_domain_template.md' --exclude='_lesson_template.md' "${patterns[@]}" "$search_root" 2>/dev/null)"
         else
             words=()
         fi
