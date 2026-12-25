@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/rambaarde/create-ai-memory/compare/v0.21.1...v0.22.0) (2026-12-25)
+
+
+### Features
+
+* **shell:** name a project's domain note at launch ([f742792](https://github.com/rambaarde/create-ai-memory/commit/f7427921b7d8b62d01c1638447ee3ca532ff5812))
+
 ## [0.21.1](https://github.com/rambaarde/create-ai-memory/compare/v0.21.0...v0.21.1) (2026-12-24)
 
 
